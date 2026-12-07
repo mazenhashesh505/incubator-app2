@@ -4,11 +4,25 @@ workflows:
     max_build_duration: 60
     instance_type: mac_mini_m2
     scripts:
-      - name: Regenerate Android v2 files & Get packages
+      - name: Regenerate Android v2 files & Enable Desugaring
         script: |
           cd mobile_app
           rm -rf android
           flutter create --platforms=android .
+          python3 -c '
+          import os
+          gradle_path = "android/app/build.gradle.kts" if os.path.exists("android/app/build.gradle.kts") else "android/app/build.gradle"
+          with open(gradle_path, "r") as f:
+              content = f.read()
+          if ".kts" in gradle_path:
+              content = content.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
+              content += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
+          else:
+              content = content.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true")
+              content += "\ndependencies {\n    coreLibraryDesugaring \"com.android.tools:desugar_jdk_libs:2.1.4\"\n}\n"
+          with open(gradle_path, "w") as f:
+              f.write(content)
+          '
           flutter pub get
       - name: Build Android APK
         script: |
